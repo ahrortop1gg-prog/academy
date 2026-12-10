@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#FDCFD3">
+<title>Академия YM</title>
+<!--
+  Академия YM в Telegram — страница-обёртка.
+  Telegram на iPhone выполняет команды «на весь экран» и «не сворачивать свайпом» только от главного окна
+  мини-приложения. Академия живёт в Google Apps Script, а он всегда показывает страницу во вложенном окне,
+  поэтому главным окном служит эта страница: она сама просит весь экран и передаёт Telegram команды Академии.
+  Личная ссылка сотрудника (?u=&n=&s=…) и данные запуска Telegram (#tgWebAppData=…) уходят в Академию как есть.
+-->
+<style>
+  html,body{margin:0;height:100%;background:#FDCFD3;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+  #app{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:transparent;opacity:0;transition:opacity .35s ease}
+  #app.on{opacity:1}
+  .ld{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font:600 15px/1.3 -apple-system,system-ui,'Segoe UI',Roboto,sans-serif;color:#22374F;letter-spacing:.3px;transition:opacity .35s ease}
+  .ld.off{opacity:0;pointer-events:none}
+  .ring{width:46px;height:46px;border-radius:50%;border:4px solid rgba(222,50,55,.18);border-top-color:#DE3237;animation:spin .9s linear infinite}
+  .ld b{font-size:20px;letter-spacing:2px;text-transform:uppercase}
+  .ld small{font-weight:500;color:#5C6879}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.ring{animation-duration:2.4s}}
+</style>
+</head>
+<body>
+<div class="ld" id="ld" role="status" aria-live="polite"><div class="ring" aria-hidden="true"></div><b>Академия YM</b><small id="ld-t">Загрузка…</small></div>
+<iframe id="app" title="Академия YM" allow="clipboard-read; clipboard-write; fullscreen; autoplay; encrypted-media; microphone; camera; geolocation; web-share"></iframe>
+<script>
+(function(){
+  var APP = 'https://script.google.com/macros/s/AKfycbzgHN_K3kYjUs59d11OjOtiUcMIMk9MP7IJE6yXouY6GNGnGvr0M8M9oaQkfQ4UMoGS/exec';
+  // команды, которые Академия может передать Telegram через эту страницу
+  var ALLOW = {
+    web_app_ready:1, web_app_expand:1, web_app_request_fullscreen:1, web_app_exit_fullscreen:1,
+    web_app_setup_swipe_behavior:1, web_app_set_header_color:1, web_app_set_background_color:1,
+    web_app_set_bottom_bar_color:1, web_app_open_link:1, web_app_open_tg_link:1, web_app_close:1,
+    web_app_setup_closing_behavior:1, web_app_trigger_haptic_feedback:1
+  };
+  var h2 = location.hash || ''; try{ h2 = decodeURIComponent(decodeURIComponent(h2)); }catch(e){}
+  var inTg = /tgWebApp/.test(location.hash || '');
+  var uz = /"language_code":"uz/i.test(h2.slice(0, 6000));
+  if(uz){ document.getElementById('ld-t').textContent = 'Yuklanmoqda…'; document.documentElement.lang = 'uz'; }
+
+  // отправить команду Telegram — так же, как это делает его библиотека telegram-web-app.js
+  function post(type, data){
+    var d = (data === undefined || data === null) ? undefined : JSON.stringify(data);
+    try{ if(window.TelegramWebviewProxy && window.TelegramWebviewProxy.postEvent){ window.TelegramWebviewProxy.postEvent(type, d); return; } }catch(e){}
+    try{ if(window.external && 'notify' in window.external){ window.external.notify(JSON.stringify({eventType:type, eventData:data})); return; } }catch(e){}
+    var dm = JSON.stringify([type, d === undefined ? null : d]);
+    try{ if(window.external && typeof window.external.invoke === 'function'){ window.external.invoke(dm); return; } }catch(e){}
+    try{ var x = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.external; if(x){ x.postMessage(dm); return; } }catch(e){}
+    try{ if(window.chrome && window.chrome.webview && window.chrome.webview.postMessage){ window.chrome.webview.postMessage(dm); return; } }catch(e){}
+    try{ if(window.parent && window.parent !== window) window.parent.postMessage(JSON.stringify({eventType:type, eventData:data}), '*'); }catch(e){}
+  }
+  function full(){ post('web_app_expand'); post('web_app_setup_swipe_behavior', {allow_vertical_swipe:false}); post('web_app_request_fullscreen'); }
+
+  // сразу: розовая заставка вместо белого экрана, весь экран, без сворачивания свайпом
+  post('web_app_set_header_color', {color:'#FEC3CA'});
+  post('web_app_set_background_color', {color:'#FDCFD3'});
+  post('web_app_set_bottom_bar_color', {color:'#FDC4CA'});
+  post('web_app_ready');
+  full();
+  setTimeout(full, 1200);
+
+  // Telegram сообщает о своих событиях главному окну — передаём их в Академию (сейчас она их не ждёт, но пусть доходят)
+  var ifr = document.getElementById('app');
+  function down(w, msg, depth){
+    if(!w || depth > 4) return;
+    try{ w.postMessage(msg, '*'); }catch(e){}
+    try{ for(var i = 0; i < w.length; i++) down(w[i], msg, depth + 1); }catch(e){}
+  }
+  window.Telegram = window.Telegram || {};
+  window.Telegram.WebView = window.Telegram.WebView || {};
+  window.Telegram.WebView.receiveEvent = function(name, data){
+    try{ down(ifr.contentWindow, JSON.stringify({ym:'ev', t:String(name), d:data === undefined ? null : data}), 0); }catch(e){}
+  };
+
+  var dbg = null;
+  if(/(^|[?&#])lwdebug=1/.test(location.search + location.hash)){
+    var box = document.createElement('pre'); box.id = 'lw-log';
+    box.style.cssText = 'position:fixed;left:0;right:0;bottom:0;max-height:40%;overflow:auto;margin:0;padding:8px;background:rgba(0,0,0,.8);color:#9f9;font:11px/1.35 monospace;z-index:9;white-space:pre-wrap';
+    document.body.appendChild(box);
+    dbg = function(s){ box.textContent += s + '\n'; window.__lwLog = (window.__lwLog || []).concat([s]); };
+  }
+  // команды Академии → Telegram. Принимаем только из окна Академии внутри этой страницы (Apps Script)
+  var shown = false;
+  function show(){ if(shown) return; shown = true; ifr.className = 'on'; document.getElementById('ld').className = 'ld off'; }
+  function fromApp(src){
+    for(var w = src, i = 0; w && i < 8; i++){ if(w === ifr.contentWindow) return true; if(w === window || w === w.parent) return false; w = w.parent; }
+    return false;
+  }
+  window.addEventListener('message', function(e){
+    if(typeof e.data !== 'string' || e.data.charAt(0) !== '{') return;
+    if(!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin || '')) return;
+    if(!fromApp(e.source)) return;
+    var m; try{ m = JSON.parse(e.data); }catch(x){ return; }
+    if(!m || m.ym !== 'tg' || typeof m.t !== 'string' || !ALLOW[m.t]) return;
+    var d = (m.d && typeof m.d === 'object') ? m.d : undefined;
+    if(m.t === 'web_app_open_link' && !(d && /^https?:\/\//i.test(String(d.url || '')))) return;
+    if(m.t === 'web_app_open_tg_link' && !(d && /^\/[^\s]*$/.test(String(d.path_full || '')))) return;
+    if(m.t === 'web_app_ready') show();
+    if(dbg) dbg(m.t + (d ? ' ' + JSON.stringify(d) : '') + '  ← ' + e.origin);
+    post(m.t, d);
+  });
+
+  // Академия: та же ссылка (личная подпись и раздел) + отметка «через обёртку» + данные запуска Telegram
+  var q = location.search ? location.search.slice(1) : '';
+  q = q.split('&').filter(function(p){ return p && !/^lw=/.test(p); }).join('&');
+  ifr.src = APP + '?' + (q ? q + '&' : '') + 'lw=1' + (location.hash || '');
+  ifr.addEventListener('load', function(){ setTimeout(show, inTg ? 9000 : 300); });
+  setTimeout(show, 20000);
+})();
+</script>
+</body>
+</html>
