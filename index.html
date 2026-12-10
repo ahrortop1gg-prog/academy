@@ -41,6 +41,8 @@
   };
   var h2 = location.hash || ''; try{ h2 = decodeURIComponent(decodeURIComponent(h2)); }catch(e){}
   var inTg = /tgWebApp/.test(location.hash || '');
+  var pm = /(?:^|[#&])tgWebAppPlatform=([^&]*)/.exec(location.hash || ''), platform = pm ? decodeURIComponent(pm[1]) : '';
+  var mobile = /^(ios|android|android_x)$/.test(platform);
   var uz = /"language_code":"uz/i.test(h2.slice(0, 6000));
   if(uz){ document.getElementById('ld-t').textContent = 'Yuklanmoqda…'; document.documentElement.lang = 'uz'; }
 
@@ -86,7 +88,7 @@
     dbg = function(s){ box.textContent += s + '\n'; window.__lwLog = (window.__lwLog || []).concat([s]); };
   }
   // команды Академии → Telegram. Принимаем только из окна Академии внутри этой страницы (Apps Script)
-  var shown = false;
+  var shown = false, ready = false;
   function show(){ if(shown) return; shown = true; ifr.className = 'on'; document.getElementById('ld').className = 'ld off'; }
   function fromApp(src){
     for(var w = src, i = 0; w && i < 8; i++){ if(w === ifr.contentWindow) return true; if(w === window || w === w.parent) return false; w = w.parent; }
@@ -101,7 +103,7 @@
     var d = (m.d && typeof m.d === 'object') ? m.d : undefined;
     if(m.t === 'web_app_open_link' && !(d && /^https?:\/\//i.test(String(d.url || '')))) return;
     if(m.t === 'web_app_open_tg_link' && !(d && /^\/[^\s]*$/.test(String(d.path_full || '')))) return;
-    if(m.t === 'web_app_ready') show();
+    if(m.t === 'web_app_ready'){ ready = true; show(); }
     if(dbg) dbg(m.t + (d ? ' ' + JSON.stringify(d) : '') + '  ← ' + e.origin);
     post(m.t, d);
   });
@@ -109,9 +111,17 @@
   // Академия: та же ссылка (личная подпись и раздел) + отметка «через обёртку» + данные запуска Telegram
   var q = location.search ? location.search.slice(1) : '';
   q = q.split('&').filter(function(p){ return p && !/^lw=/.test(p); }).join('&');
+  // Telegram на компьютере и в веб-версии: там браузер часто вошёл в Google (иногда в несколько аккаунтов),
+  // и Google во вложенном окне отвечает «Не удалось открыть файл». Академии вход в Google не нужен —
+  // открываем её без cookie. На телефоне Telegram и так не передаёт их во вложенное окно, а данные Академии сохраняются.
+  if(!mobile) ifr.setAttribute('credentialless', '');
   ifr.src = APP + '?' + (q ? q + '&' : '') + 'lw=1' + (location.hash || '');
   ifr.addEventListener('load', function(){ setTimeout(show, inTg ? 9000 : 300); });
   setTimeout(show, 20000);
+  // запасной путь: если Академия так и не ответила, открываем её напрямую, как раньше (без полного экрана на iPhone)
+  function direct(){ if(ready || !inTg) return; location.replace(APP + (q ? '?' + q : '') + (location.hash || '')); }
+  ifr.addEventListener('load', function(){ setTimeout(direct, 25000); });
+  setTimeout(direct, 45000);
 })();
 </script>
 </body>
