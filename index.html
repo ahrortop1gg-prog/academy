@@ -207,18 +207,24 @@ function ymSnow(host, o){
   // бросок: предмет летит из варежек Юми по дуге
   function fly(i, ms, cb){
     var g = document.createElementNS(sv.namespaceURI, 'g'); g.innerHTML = ITEM[i]; fx.appendChild(g);
-    var x0 = 630, y0 = 1336, x1 = T[i][0], y1 = T[i][1], h = Math.max(160, (y0 - y1) * 0.35 + 180), t0 = null;
-    function f(ts){
-      if(over){ if(g.parentNode) g.parentNode.removeChild(g); return; }
+    var x0 = 630, y0 = 1336, x1 = T[i][0], y1 = T[i][1], h = Math.max(160, (y0 - y1) * 0.35 + 180), t0 = null, end = false, tick = null;
+    // кадры — от requestAnimationFrame и, на случай если он стоит (страница занята загрузкой), от таймера
+    function f(){
+      if(end) return;
+      if(over){ end = true; clearInterval(tick); if(g.parentNode) g.parentNode.removeChild(g); return; }
+      var ts = now();
       if(t0 === null) t0 = ts;
       if(fast && ms > 180){ t0 = ts - (ts - t0) * 180 / ms; ms = 180; }   // загрузка закончилась — долетает быстрее
       var k = Math.min(1, (ts - t0) / ms), e = k, x = x0 + (x1 - x0) * e, y = y0 + (y1 - y0) * e - h * 4 * e * (1 - e), r = (i === 8 ? 220 : 160) * k;
       g.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + r.toFixed(0) + ') scale(' + (i <= 3 ? (0.8 + 0.2 * (1 - k)) : 1).toFixed(2) + ')');
-      if(k < 1) raf(f); else { if(g.parentNode) g.parentNode.removeChild(g); cb(); }
+      if(k >= 1){ end = true; clearInterval(tick); if(g.parentNode) g.parentNode.removeChild(g); cb(); }
     }
-    raf(f);
+    function loop(){ f(); if(!end) raf(loop); }
+    tick = setInterval(f, 40); timers.push(tick);
+    raf(loop);
   }
-  var raf = window.requestAnimationFrame ? function(f){ window.requestAnimationFrame(f); } : function(f){ setTimeout(function(){ f(+new Date()); }, 16); };
+  var now = function(){ return window.performance && performance.now ? performance.now() : +new Date(); };
+  var raf = window.requestAnimationFrame ? function(f){ window.requestAnimationFrame(f); } : function(f){ setTimeout(f, 16); };
   function step(){
     if(over || busy) return;
     if(shown >= want){ if(fin && shown >= N) finale(); return; }
@@ -254,7 +260,7 @@ function ymSnow(host, o){
   return {
     go: function(p){ var w = Math.max(0, Math.min(N - 1, Math.floor(p * N))); if(w > want){ want = w; step(); } },
     done: function(cb){ fin = cb || function(){}; fast = true; want = N; hurry(); step(); },
-    stop: function(){ over = true; for(var i = 0; i < timers.length; i++) clearTimeout(timers[i]); timers = []; }
+    stop: function(){ over = true; for(var i = 0; i < timers.length; i++){ clearTimeout(timers[i]); clearInterval(timers[i]); } timers = []; }
   };
 }
 
