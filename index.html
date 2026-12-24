@@ -276,15 +276,14 @@ function ymSnow(host, o){
   };
 }
 
-/* v192: заставка «Yaponamama HR» — ролик со звуком (ES5). ymIntro(host, {base, uz}) → { go, done(cb), stop }.
- * Если телефон не разрешает звук без касания — ролик идёт без звука, звук включается по первому касанию.
- * Ролик не загрузился — последний кадр картинкой. Академия готова раньше — ждём, пока появится название. */
+/* v192: заставка «Yaponamama HR» — ролик, без звука (v193) (ES5). ymIntro(host, {base, uz}) → { go, done(cb), stop }.
+ * Ролик не загрузился — последний кадр картинкой. Приложение готово раньше — ждём, пока появится название. */
 var YI_BG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCABgADYDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD0S5ts8gVURCr1tsgcVUktvmyBXZCppZmMoa3LMLfuQarXi7hkVYjGISKqyPnINc0lc7KLs7lE8NmrcZ3JVZxzUlu+DtNY26HZUXUeyc0VNjNFQYk0E+eDVnaGFZKOVar8U2RXUjnqQsycrhDWZNw5rRaQFaoTjLGgIaMrHmo+VbNSkYpjDNZyVnc7Yu6sWopQy80VTWQpkUU+VPUzaaZYZcGpInxSMtNBwaIMKiuWSxxUT804HIprdK0ObYhcVCTUz1CwocbmsJ2Im60UMDRU8jN+dGi1RGnu1RFsms4CkSo2OKcx4qLtQH4xWyOeSGuaiNOduajJrZIyvYXFFJmitUg5iV5KIxk5quCWNXIlwK4EjtkOxxUMmQeKsEYFQyDNbRRztlZnpAcmh15pAK2ijKQ6ilAoraxlcdDHzV6KPimQQkkVoRw4Feed05FZo+KrSoRWm0fFQSQ5rWEjmkzLZaQISelXvshJqeO1SPlq350jN3ZUitSVziir4kQcAUVHPIVkf//Z';
 function ymIntro(host, o){
   o = o || {};
   var base = o.base || '', KEY = 3.8, t0 = +new Date(), mode = 'load', over = false, fin = null, timers = [];
   host.innerHTML = '<div class="yi"><img class="yi-bg" src="' + YI_BG + '" alt=""><img class="yi-m yi-i" alt="Yaponamama HR">' +
-    '<video class="yi-m yi-v" playsinline webkit-playsinline preload="auto" disablepictureinpicture></video>' +
+    '<video class="yi-m yi-v" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture></video>' +
     '<p class="yi-l"><i></i><span>' + (o.uz ? 'Yuklanmoqda…' : 'Загружаем…') + '</span></p></div>';
   var root = host.firstChild, img = root.querySelector('.yi-i'), v = root.querySelector('.yi-v');
   function later(f, ms){ var t = setTimeout(f, ms); timers.push(t); return t; }
@@ -297,18 +296,12 @@ function ymIntro(host, o){
     var a = [img, v]; for(var i = 0; i < 2; i++){ var st = a[i].style; st.width = w + 'px'; st.height = h + 'px'; st.left = Math.round((W - w) / 2) + 'px'; st.top = Math.round((H - h) / 2) + 'px'; st.webkitMaskImage = mk; st.maskImage = mk; }
   }
   function still(){ if(over || mode === 'still') return; mode = 'still'; try{ v.pause(); }catch(e){} cls('st'); cls('wt'); go(); }
-  function sound(){ if(over || !v.muted || mode !== 'play') return; v.muted = false; var p; try{ p = v.play(); }catch(e){} if(p && p['catch']) p['catch'](function(){ v.muted = true; try{ v.play()['catch'](function(){}); }catch(e){} }); }
-  function hide(){ if(document.hidden){ try{ v.muted = true; }catch(e){} } }
-  var EV = ['pointerdown', 'touchend', 'keydown'];
-  function lis(on){ for(var i = 0; i < EV.length; i++) document[on ? 'addEventListener' : 'removeEventListener'](EV[i], sound, true);
-    window[on ? 'addEventListener' : 'removeEventListener']('resize', fit); document[on ? 'addEventListener' : 'removeEventListener']('visibilitychange', hide); }
-  // звук плавно стихает вместе с заставкой
-  function fade(){ var n = 8, k = 0, iv = setInterval(function(){ k++; try{ v.volume = Math.max(0, 1 - k / n); }catch(e){} if(k >= n){ clearInterval(iv); try{ v.pause(); }catch(e){} } }, 45); }
+  function lis(on){ window[on ? 'addEventListener' : 'removeEventListener']('resize', fit); }
   function go(){   // Академия готова: можно ли уже уходить
     if(!fin || over) return;
     if(mode === 'play' && v.currentTime < KEY && !v.ended){ later(go, 80); return; }
     if(mode === 'load' && +new Date() - t0 < 1200){ later(go, 80); return; }
-    over = true; lis(false); fade(); var cb = fin; fin = null; cb();
+    over = true; lis(false); var cb = fin; fin = null; cb();
   }
   lis(true); fit(); later(fit, 300); later(fit, 1300);
   img.src = base + 'intro.webp';
@@ -318,9 +311,9 @@ function ymIntro(host, o){
     v.addEventListener('playing', function(){ if(mode === 'load'){ mode = 'play'; cls('on'); } });
     v.addEventListener('ended', function(){ cls('wt'); go(); });
     v.addEventListener('error', still);
-    v.src = base + 'intro.mp4';
+    v.muted = true; v.src = base + 'intro.mp4';
     var p; try{ p = v.play(); }catch(e){}
-    if(p && p['catch']) p['catch'](function(){ if(over || mode !== 'load') return; v.muted = true; v.setAttribute('muted', ''); var q; try{ q = v.play(); }catch(e){} if(q && q['catch']) q['catch'](still); });
+    if(p && p['catch']) p['catch'](still);
     later(function(){ if(mode === 'load') still(); }, 3500);
   }
   return { slow: true, go: function(){}, done: function(cb){ fin = cb || function(){}; go(); },
